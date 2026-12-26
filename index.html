@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/><title>Metal Saga: Hagane no Kisetsu</title>
+<style>
+:root{--ink:#17202a;--cream:#e9e3cf;--paper:#f1eccd;--red:#c83d31;--gold:#d7a94f;--steel:#71808a}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10161a;color:var(--ink);font-family:"Trebuchet MS",Georgia,serif;touch-action:none}
+#game{position:relative;width:100vw;height:100vh;overflow:hidden;background:linear-gradient(#91b9c1 0 50%,#cfb98a 50%)}
+canvas{display:block;width:100%;height:100%}
+.topbar{position:absolute;left:0;right:0;top:0;height:58px;background:rgba(18,27,29,.94);color:#eee;border-bottom:3px solid var(--gold);display:flex;align-items:center;padding:8px 16px;gap:12px;z-index:5}
+.brand{font-weight:900;font-size:19px;letter-spacing:1px;color:#e9dfbd}.brand small{display:block;font-size:9px;color:#aab8b5;letter-spacing:3px}
+.season{margin-left:auto;text-align:right;color:#f3edda}.season b{display:block;color:#e4b75c;font-size:13px}.season span{font-size:10px;color:#bdc7c3}
+.panel{position:absolute;z-index:6;background:rgba(238,232,207,.96);border:2px solid #4c5955;box-shadow:5px 5px 0 rgba(19,27,28,.28)}
+#enemyPanel{left:20px;top:74px;width:min(270px,38vw);padding:12px}.nameplate{display:flex;justify-content:space-between;font-weight:900}.nameplate em{font-size:10px;color:#9d4a3d}.bar{height:10px;background:#414b49;margin-top:7px;border:1px solid #202929}.bar i{display:block;height:100%;background:var(--red);transition:width .3s}.bar.i i{background:#69a5a1}
+#status{right:20px;top:74px;width:min(230px,32vw);padding:10px 12px}.statline{display:flex;justify-content:space-between;font-size:12px;margin:3px 0}.statline b{color:#b13d31}
+#log{left:20px;bottom:20px;width:min(430px,58vw);height:92px;padding:10px 14px;font-size:12px;line-height:1.55;overflow:hidden}.logline{border-bottom:1px solid rgba(80,90,85,.12)}
+#actions{right:20px;bottom:20px;width:min(300px,42vw);display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:9px}
+button{appearance:none;border:2px solid #53605c;background:#e8e1c6;color:#1c2928;font-family:inherit;font-weight:900;cursor:pointer;box-shadow:3px 3px 0 #b6ad91;min-height:48px;padding:7px 5px}button:hover:not(:disabled){background:#d4cfae;transform:translateY(-1px)}button:active:not(:disabled){transform:translate(2px,2px);box-shadow:1px 1px 0 #b6ad91}button:disabled{opacity:.42;cursor:not-allowed}button.primary{background:#c94a3d;color:#fff;border-color:#702e29}button .cost{display:block;font-size:9px;color:#718078;font-weight:bold;margin-top:2px}
+#title{position:absolute;inset:58px 0 0;z-index:20;background:linear-gradient(135deg,rgba(20,29,31,.94),rgba(20,29,31,.72)),repeating-linear-gradient(45deg,transparent 0 18px,rgba(255,255,255,.025) 18px 20px);display:flex;align-items:center;justify-content:center;text-align:center;color:#ede5c9;transition:.5s}#title.hidden{opacity:0;pointer-events:none}.titlebox{max-width:600px;padding:30px}.kicker{color:#d5b35c;font-size:11px;letter-spacing:5px}.titlebox h1{font-size:clamp(38px,7vw,78px);line-height:.85;margin:18px 0 12px;text-shadow:4px 4px #8d382f}.titlebox h1 span{display:block;font-size:.42em;letter-spacing:8px;color:#b9cbc5}.titlebox p{max-width:440px;margin:18px auto 24px;color:#cad1c4;line-height:1.5}.titlebox button{width:220px;background:#d9b45c;border-color:#f1dfa2;box-shadow:5px 5px 0 #7c6335}
+#toast{position:absolute;left:50%;top:145px;transform:translate(-50%,-20px);z-index:15;padding:8px 16px;background:#263436;color:#f1e8c8;border-left:4px solid #dbb65d;opacity:0;transition:.25s;font-weight:bold}#toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-width:700px){.topbar{height:50px;padding:6px 9px}.brand{font-size:14px}.brand small{font-size:7px}.season span{display:none}#enemyPanel{left:8px;top:58px;width:170px;padding:7px}#status{right:8px;top:58px;width:145px;padding:7px}.statline{font-size:10px}#log{left:8px;bottom:8px;width:calc(100% - 166px);height:70px;font-size:10px;padding:7px}#actions{right:8px;bottom:87px;width:150px;gap:5px;padding:5px}button{min-height:43px;font-size:11px}.titlebox h1{font-size:44px}.titlebox p{font-size:13px}}
+</style></head>
+<body><div id="game"><canvas id="canvas"></canvas>
+<div class="topbar"><div class="brand">METAL SAGA<small>HAGANE NO KISETSU</small></div><div class="season"><b id="season">WINTER / 01</b><span id="location">ASHEN RIDGE • DUSK</span></div></div>
+<div id="enemyPanel" class="panel"><div class="nameplate"><span id="enemyName">Frost Hound Mk.I</span><em id="enemyLevel">LV 07</em></div><div class="bar"><i id="enemyHp"></i></div><div class="statline"><span>ARMOR</span><b id="enemyArmor">18</b></div></div>
+<div id="status" class="panel"><div class="statline"><span>HAGANE</span><b id="hpText">100 / 100</b></div><div class="bar i"><i id="playerHp"></i></div><div class="statline"><span>HEAT</span><b id="heatText">0%</b></div><div class="bar"><i id="heatBar" style="background:#69a5a1"></i></div></div>
+<div id="log" class="panel"><div id="logText"></div></div>
+<div id="actions" class="panel"><button id="fire" class="primary">RUST CANNON<span class="cost">DMG 18 • HEAT 20</span></button><button id="guard">GUARD<span class="cost">HALVES DAMAGE</span></button><button id="repair">FIELD REPAIR<span class="cost">HEAL 25 • 2 CHARGE</span></button><button id="overdrive">OVERDRIVE<span class="cost">HEAT → CRITICAL</span></button></div>
+<div id="toast"></div>
+<div id="title"><div class="titlebox"><div class="kicker">THE FORGE REMEMBERS</div><h1>METAL SAGA<span>鋼の季節</span></h1><p>The old foundries freeze at the world's edge. Pilot your salvaged frame and break the machines that haunt Ashen Ridge.</p><button id="start">IGNITE ENGINE</button></div></div>
+</div>
+<script>
+const c=document.getElementById('canvas'),ctx=c.getContext('2d');let W,H,started=false,turn=true,guard=false,overdrive=false,heat=0,player={hp:100,max:100,repair:2},enemy={hp:82,max:82,armor:18,name:'Frost Hound Mk.I',level:7},logs=[];const enemies=[['Frost Hound Mk.I',82,18,7],['Glacier Spider',105,24,9],['Ironback Alpha',128,31,12],['Maw of the North',160,38,15]];let enemyIndex=0;
+function resize(){const d=Math.min(devicePixelRatio||1,2);W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;ctx.setTransform(d,0,0,d,0,0)}addEventListener('resize',resize);resize();
+function log(s){logs.unshift(s);if(logs.length>5)logs.pop();document.getElementById('logText').innerHTML=logs.map(x=>'<div class="logline">'+x+'</div>').join('')}
+function toast(s){let t=document.getElementById('toast');t.textContent=s;t.className='show';clearTimeout(t._t);t._t=setTimeout(()=>t.className='',1300)}
+function update(){document.getElementById('hpText').textContent=`${Math.max(0,player.hp)} / ${player.max}`;document.getElementById('playerHp').style.width=(player.hp/player.max*100)+'%';document.getElementById('heatText').textContent=heat+'%';document.getElementById('heatBar').style.width=heat+'%';document.getElementById('enemyHp').style.width=(enemy.hp/enemy.max*100)+'%';document.getElementById('enemyArmor').textContent=enemy.armor;document.getElementById('enemyName').textContent=enemy.name;document.getElementById('enemyLevel').textContent='LV '+String(enemy.level).padStart(2,'0');document.getElementById('repair').disabled=!turn||player.repair<=0;document.querySelectorAll('#actions button').forEach(b=>b.disabled=!turn||b.disabled)}
+function enemyTurn(){if(!started||!turn)return;turn=false;update();setTimeout(()=>{let dmg=Math.round(12+enemy.level*1.2+(Math.random()*8));if(guard)dmg=Math.ceil(dmg/2);if(overdrive)dmg=Math.max(1,dmg-5);player.hp-=dmg;heat=Math.max(0,heat-8);guard=false;overdrive=false;log(`${enemy.name} strikes for ${dmg} damage.`);if(player.hp<=0){player.hp=0;toast('FRAME DESTROYED');log('Salvage rig collapsed. The forge waits...');setTimeout(reset,true)}else{turn=true;toast('YOUR TURN')}update()},650)}
+function damage(d){if(!turn)return;let crit=overdrive&&Math.random()<.55;let actual=Math.max(1,d+(crit?18:0)-enemy.armor*.35);enemy.hp-=Math.round(actual);log(crit?'OVERDRIVE CRITICAL: '+Math.round(actual)+' damage!':`Rust Cannon: ${Math.round(actual)} damage.`);if(enemy.hp<=0){enemy.hp=0;update();toast('TARGET SCRAPPED');setTimeout(nextEnemy,900);return}enemyTurn()}
+document.getElementById('fire').onclick=()=>{if(turn){heat=Math.min(100,heat+20);damage(18)}};
+document.getElementById('guard').onclick=()=>{if(turn){guard=true;log('Hagane brace: damage guard raised.');enemyTurn()}};
+document.getElementById('repair').onclick=()=>{if(turn&&player.repair>0){player.repair--;heat=Math.min(100,heat+12);player.hp=Math.min(player.max,player.hp+25);log('Field repair restored 25 hagane.');update();enemyTurn()}};
+document.getElementById('overdrive').onclick=()=>{if(turn&&heat>=60){overdrive=true;heat=100;toast('OVERDRIVE ACTIVE');log('Vents screaming. Critical chance raised.');update();enemyTurn()}else toast('OVERDRIVE REQUIRES 60 HEAT')};
+function nextEnemy(){enemyIndex=(enemyIndex+1)%enemies.length;let e=enemies[enemyIndex];enemy={name:e[0],hp:e[1],max:e[1],armor:e[2],level:e[3]};player.hp=Math.min(player.max,player.hp+30);heat=0;turn=true;log(`${enemy.name} enters the ridge.`);toast('NEW TARGET');update();enemyTurnDisabled=false}
+function reset(){enemyIndex=0;let e=enemies[0];enemy={name:e[0],hp:e[1],max:e[1],armor:e[2],level:e[3]};player={hp:100,max:100,repair:2};heat=0;turn=true;guard=false;overdrive=false;logs=[];log('Engine relit. The ridge awaits.');update()}
+let shake=0,playerKick=0,enemyKick=0;
+document.getElementById('start').onclick=()=>{started=true;document.getElementBy('title')?.remove?.();document.getElementById('title').className='hidden';log('The Frost Hound has been sighted.');toast('YOUR TURN')};
+function poly(points,fill){ctx.fillStyle=fill;ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fill()}
+function mech(x,y,scale,enemySide=false){ctx.save();ctx.translate(x,y);ctx.scale(scale*(enemySide?-1:1),scale);ctx.rotate(enemySide?-.04:.04); // shadow
+ctx.fillStyle='rgba(18,30,31,.23)';ctx.beginPath();ctx.ellipse(0,65,82,14,0,0,Math.PI*2);ctx.fill(); // legs
+ctx.fillStyle='#59666a';poly([[-36,-4],[-48,58],[-21,58],[-10,0]],'#59666a');poly([[18,-4],[42,58],[68,58],[50,-5]],'#59666a');ctx.fillStyle='#303a3a';ctx.fillRect(-55,54,37,11);ctx.fillRect(39,54,36,11); // body
+ctx.fillStyle=enemySide?'#6b7d7f':'#6e7e7b';poly([[-48,-62],[38,-70],[58,-18],[38,24],[-38,24],[-58,-20]],enemySide?'#657b7d':'#6e7e7b');ctx.fillStyle=enemySide?'#8e9c9b':'#87968d';poly([[-38,-50],[20,-58],[38,-35],[24,-15],[-32,-12]],enemySide?'#8e9c9b':'#87968d'); // armor marks
+ctx.fillStyle=enemySide?'#c94a3d':'#b33c31';ctx.fillRect(-30,-42,50,7);ctx.fillStyle='#252f30';ctx.fillRect(-8,-38,8,44); // head
+ctx.fillStyle='#303938';poly([[-25,-82],[22,-82],[35,-61],[20,-48],[-22,-50],[-32,-64]],'#303938');ctx.fillStyle='#d0d0aa';ctx.fillRect(-15,-72,30,5); // arms
+ctx.fillStyle='#59666a';poly([[-48,-48],[-82,-20],[-70,25],[-45,10]],'#59666a');poly([[48,-48],[76,-25],[68,12],[44,5]],'#59666a');ctx.fillStyle='#252f30';ctx.fillRect(-92,-20,30,16);ctx.fillRect(60,-20,35,10);ctx.restore()}
+function hound(x,y,scale){ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);ctx.fillStyle='rgba(18,30,31,.22)';ctx.beginPath();ctx.ellipse(0,55,100,15,0,0,Math.PI*2);ctx.fill(); // legs
+ctx.fillStyle='#536164';for(let i=-55;i<=55;i+=55){poly([[i-10,5],[i-30,62],[i-5,62],[i+12,8]],'#536164')} // body
+poly([[-78,-38],[-45,-67],[47,-67],[78,-35],[61,12],[-58,12]],'#657477');poly([[-55,-57],[30,-60],[58,-35],[48,-12],[-50,-10]],'#809091');ctx.fillStyle='#b64236';ctx.fillRect(-42,-43,65,8); // head/maw
+poly([[42,-55],[92,-44],[82,-10],[40,-5],[48,-34]],'#4c595b');ctx.fillStyle='#d2d28f';ctx.fillRect(68,-39,31,7);ctx.fillStyle='#242b2b';ctx.fillRect(73,-20,18,13); // armor plates
+ctx.fillStyle='#d0c5a1';ctx.beginPath();ctx.moveTo(-20,-68);ctx.lineTo(18,-68);ctx.lineTo(3,-83);ctx.closePath();ctx.fill();ctx.restore()}
+function draw(){ctx.clearRect(0,0,W,H); // sky
+let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#93b5bb');g.addColorStop(.54,'#cfb885');g.addColorStop(.55,'#a49a72');g.addColorStop(1,'#686d5b');ctx.fillStyle=g;ctx.fillRect(0,0,W,H); // sun
+ctx.fillStyle='rgba(255,238,178,.25)';ctx.beginPath();ctx.arc(W*.72,H*.22,90,0,7);ctx.fill(); // mountains
+poly([[0,H*.55],[W*.14,H*.34],[W*.28,H*.54],[W*.43,H*.28],[W*.63,H*.52],[W*.78,H*.31],[W,H*.54],[W,H],[0,H]],'#79827a');poly([[0,H*.55],[W*.14,H*.43],[W*.28,H*.55],[W*.43,H*.38],[W*.63,H*.55],[W*.78,H*.42],[W,H*.55],[W,H],[0,H]],'#b5aa84'); // ground
+ctx.fillStyle='#78745f';ctx.fillRect(0,H*.58,W,H*.42);ctx.fillStyle='rgba(220,210,169,.25)';for(let i=0;i<30;i++){ctx.fillRect((i*137)%W,H*.62+((i*67)%Math.max(50,H*.28)),36+(i%4)*8,3)} // ruins
+ctx.fillStyle='#4e5a55';ctx.fillRect(W*.12,H*.49,W*.018,H*.12);ctx.fillRect(W*.78,H*.46,W*.022,H*.16);ctx.fillStyle='#5d6861';ctx.fillRect(W*.1,H*.47,W*.09,12); // smoke
+ctx.globalAlpha=.12;ctx.fillStyle='#26312f';for(let i=0;i<5;i++){ctx.beginPath();ctx.arc(W*.84+i*9,H*.42-i*14,14+i*3,0,7);ctx.fill()}ctx.globalAlpha=1;
+let mobile=W<700,plx=mobile?W*.25:W*.34,ply=mobile?H*.68:H*.72,ex=mobile?W*.73:W*.68,ey=mobile?H*.63:H*.68,ps=mobile?Math.min(W/H*.55,.5):Math.min(W/1400,1)*1.15;ps=Math.max(.58,Math.min(ps,1.05));let es=mobile?.68:Math.min(W/1300,.95);
+mech(plx,ply,ps,false);if(enemyIndex===1||enemyIndex===2)hound(ex,ey,es);else mech(ex,ey,es,true);
+// particles
+ctx.fillStyle='rgba(245,212,123,.65)';for(let i=0;i<12;i++){let x=(i*73+performance.now()/30)%W,y=H*.58+((i*43)%Math.max(80,H*.25));ctx.fillRect(x,y,2,2)}requestAnimationFrame(draw)}draw();
+</script></body></html>
