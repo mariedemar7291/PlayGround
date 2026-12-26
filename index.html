@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>ADVENA</title>
+  <style>
+    :root { --ink:#dffcff; --cyan:#76eaff; --amber:#ffc46b; --red:#ff5b5b; }
+    * { box-sizing:border-box; }
+    html,body { width:100%; height:100%; margin:0; overflow:hidden; background:#05070a; color:var(--ink); font-family:"Courier New",monospace; }
+    canvas { position:absolute; inset:0; width:100%; height:100%; }
+    #hud { position:absolute; inset:0; pointer-events:none; padding:22px 26px; display:flex; flex-direction:column; justify-content:space-between; }
+    .top { display:flex; align-items:flex-start; justify-content:space-between; }
+    .brand { letter-spacing:.24em; font-size:14px; opacity:.8; }
+    .brand b { display:block; font-size:22px; letter-spacing:.42em; color:white; margin-bottom:5px; }
+    .stats { display:flex; gap:12px; }
+    .stat { width:118px; border-top:1px solid rgba(220,252,255,.55); padding-top:7px; }
+    .stat label { display:block; font-size9px; opacity:.65; letter-spacing:.16em; }
+    .stat strong { display:block; margin-top:4px; font-size:16px; }
+    #healthFill { height:3px; width:100%; margin-top:7px; background:var(--cyan); box-shadow:0 0 10px var(--cyan); transform-origin:left; }
+    .bottom { display:flex; align-items:flex-end; justify-content:space-between; }
+    .mission { font-size:11px; letter-spacing:.12em; max-width:320px; line-height:1.7; }
+    .mission span { color:var(--amber); }
+    #weapon { border:1px solid rgba(220,252,255,.25); border-radius:50%; width:58px; height:58px; display:grid; place-items:center; font-size:10px; color:rgba(220,252,255,.7); }
+    #reticle { position:absolute; width:18px; height:18px; margin:-9px 0 0 -9px; border:1px solid rgba(220,252,255,.7); border-radius:50%; pointer-events:none; }
+    #reticle:before,#reticle:after { content:""; position:absolute; background:rgba(220,252,255,.7); }
+    #reticle:before { width:28px;height:1px;left:-5px;top:8px; }.reticle:after { height:28px;width:1px;left:8px;top:-5px; }
+    #start,#gameover { position:absolute; inset:0; display:grid; place-items:center; text-align:center; background:rgba(3,5,8,.72); backdrop-filter:blur(4px); }
+    #gameover { display:none; }
+    .panel { width:min(520px,calc(100% - 40px)); }
+    .panel h1 { margin:0 0 8px; font-size:clamp(42px,10vw,92px); letter-spacing:.28em; text-indent:.28em; text-shadow:0 0 28px rgba(118,234,255,.25); }
+    .panel h2 { font-size:14px; letter-spacing:.35em; color:var(--amber); margin:0 0 28px; }
+    .panel p { font-size:12px; line-height:1.8; letter-spacing:.08em; opacity:.75; }
+    button { pointer-events:auto; border:1px solid var(--cyan); background:rgba(118,234,255,.07); color:white; padding:14px 24px; font:700 11px "Courier New",monospace; letter-spacing:.18em; cursor:pointer; box-shadow:0 0 20px rgba(118,234,255,.08); }
+    button:hover { background:rgba(118,234,255,.16); }
+    #touch { display:none; position:absolute; inset:0; pointer-events:none; }
+    .stick { position:absolute; left:24px; bottom:28px; width:110px; height:110px; border:1px solid rgba(220,252,255,.16); border-radius:50%; pointer-events:auto; }
+    .stick:after { content:""; position:absolute; width:38px;height:38px;left:35px;top:35px;border-radius:50%;background:rgba(220,252,255,.12); }
+    .fire { position:absolute; right:28px; bottom:38px; width:82px;height:82px;border:1px solid rgba(255,196,107,.4);border-radius:50%;pointer-events:auto;display:grid;place-items:center;color:var(--amber);font-size:10px; }
+    @media (pointer:coarse),(max-width:700px) { #touch{display:block} #hud{padding:14px} .brand{font-size:10px}.brand b{font-size16px}.stats{gap:6px}.stat{width:82px}.mission{max-width:210px;font-size9px} #weapon{display:none} #hud{padding-bottom:150px} }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="reticle"></div>
+  <div id="hud">
+    <div class="top">
+      <div class="brand"><b>ADVENA</b>DEEP RANGE // 04</div>
+      <div class="stats">
+        <div class="stat"><label>HULL</label><strong id="healthText">100%</strong><div id="healthFill"></div></div>
+        <div class="stat"><label>RIFT ENERGY</label><strong id="scoreText">0000</strong></div>
+      </div>
+    </div>
+    <div class="bottom"><div class="mission">PRIMARY OBJECTIVE<br><span id="objective">ESCAPE THE RIFT</span></div><div id="weapon">01<br>ION</div></div>
+  </div>
+  <div id="start"><div class="panel"><h1>ADVENA</h1><h2>THE LAST APPROACH</h2><p>Drift through the fracture. Harvest rift energy.<br>Destroy sentry units. Reach 1,500 before the rift collapses.</p><button id="startBtn">INITIATE DESCENT</button></div></div>
+  <div id="gameover"><div class="panel"><h1 id="endTitle">SIGNAL LOST</h1><h2 id="endSub">VESSEL TERMINATED</h2><p id="endText"></p><button id="restartBtn">TRY AGAIN</button></div></div>
+  <div id="touch"><div class="stick" id="stick"></div><div class="fire" id="fire">FIRE</div></div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W,H,dpr,playing=false,last=0,health=100,score=0,time=0,shake=0;
+let mouse={x:0,y:0,down:false};
+const ship={x:0,y:0,vx:0,vy:0,r:14,cool:0,angle:-Math.PI/2};
+let bullets=[],enemies=[],particles=[],stars=[],energy=[];
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);if(!playing){ship.x=W/2;ship.y=H*.58} }
+addEventListener('resize',resize);resize();
+function rand(a,b){return a+Math.random*(b-a)}
+function initStars(){stars=[];for(let i=0;i<150;i++)stars.push({x:Math.random()*W,y:Math.random()*H,z:Math.random()*1+0.2})}
+initStars();
+function reset(){health=100;score=0;time=0;shake=0;ship.x=W/2;ship.y=H*.65;ship.vx=ship.vy=0;bullets=[];enemies=[];particles=[];energy=[];for(let i=0;i<9;i++)spawnEnemy();for(let i=0;i<5;i++)spawnEnergy();document.getElementById('start').style.display='none';document.getElementById('gameover').style.display='none';playing=true;last=performance.now();}
+function spawnEnemy(){enemies.push({x:Math.random()*W,y:-40-Math.random()*H*.3,r:13+Math.random()*8,hp:2+Math.floor(Math.random()*2),phase:Math.random()*6.28,speed:35+Math.random()*35})}
+function spawnEnergy(){energy.push({x:40+Math.random()*(W-80),y:-30-Math.random()*H,r:5+Math.random()*5,phase:Math.random()*6.28})}
+function shoot(){if(ship.cool>0)return;ship.cool=.16;const a=ship.angle;bullets.push({x:ship.x+Math.cos(a)*18,y:ship.y+Math.sin(a)*18,vx:Math.cos(a)*520,vy:Math.sin(a)*520,life:1.5});}
+function burst(x,y,n,c){for(let i=0;i<n;i++){const a=Math.random()*6.28,s=Math.random()*180;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.5+Math.random()*.7,c,size:1+Math.random()*2})}}
+canvas.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY});canvas.addEventListener('mousedown',()=>{mouse.down=true});addEventListener('mouseup',()=>{mouse.down=false});
+canvas.addEventListener('touchmove',e=>{e.preventDefault();const t=e.touches[0];mouse.x=t.clientX;mouse.y=t.clientY},{passive:false});
+addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter')shoot();if(e.key.toLower?['a','d','w','s','arrowleft','arrowright','arrowup','arrowdown'].includes(e.key.toLower()):false)return});
+let keys={};addEventListener('keydown',e=>keys[e.key.toLower()]=true);addEventListener('keyup',e=>keys[e.key.toLower()]=false);
+let stickActive=false,stickDX=0,stickDY=0;const stick=document.getElementById('stick');
+stick.addEventListener('touchstart',e=>{stickActive=true;e.preventDefault()},{passive:false});stick.addEventListener('touchmove',e=>{const r=stick.getBoundingRect(),t=e.touches[0];stickDX=t.clientX-(r.left+55);stickDY=t.clientY-(r.top+55);const l=Math.hypot(stickDX,stickDY)||1;if(l>35){stickDX*=35/l;stickDY*=35/l}e.preventPrevent?e.preventPrevent():e.preventDefault()},{passive:false});stick.addEventListener('touchend',()=>{stickActive=false;stickDX=stickDY=0});
+document.getElementById('fire').addEventListener('touchstart',e=>{mouse.down=true;e.prevent;},{passive:false});document.getElementById('fire').addEventListener('touchend',()=>mouse.down=false);
+document.getElementById('startBtn').onclick=reset;document.getElementById('restartBtn').onclick=reset;
+function update(dt){time+=dt;ship.cool-=dt;if(!mouse.down){} if(mouse.down)shoot();
+  let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+(stickActive?stickDX/35:0),dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+(stickActive?stickDY/35:0);
+  const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}ship.vx+=(dx*300-ship.vx)*Math.min(1,dt*5);ship.vy+=(dy*300-ship.vy)*Math.min(1,dt*5);ship.x+=ship.vx*dt;ship.y+=ship.vy*dt;ship.x=Math.max(30,Math.min(W-30,ship.x));ship.y=Math.max(70,Math.min(H-40,ship.y));
+  if(!stickActive){ship.angle=Math.atan2(mouse.y-ship.y,mouse.x-ship.x)}
+  if(stickActive&&l>.2)ship.angle=Math.atan2(dy,dx); 
+  bullets.forEach(b=>{b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt});bullets=bullets.filter(b=>b.life>0&&b.x>-30&&b.x<W+30&&b.y>-30&&b.y<H+30);
+  for(let i=enemies.length-1;i>=0;i--){let e=enemies[i];e.phase+=dt;e.y+=e.speed*dt;e.x+=Math.sin(e.phase)*25*dt;if(e.y>H+50){enemies.splice(i,1);spawnEnemy();continue}for(let j=bullets.length-1;j>=0;j--){let b=bullets[j];if(Math.hypot(b.x-e.x,b.y-e.y)<e.r+4){bullets.splice(j,1);e.hp--;burst(b.x,b.y,5,'#76eaff');if(e.hp<=0){burst(e.x,e.y,18,'#ffc46b');score+=90;enemies.splice(i,1);spawnEnemy()}break}}if(Math.hypot(ship.x-e.x,ship.y-e.y)<ship.r+e.r){health-=24;shake=10;burst(ship.x,ship.y,20,'#ff5b5b');enemies.splice(i,1);spawnEnemy()}}
+  for(let i=energy.length-1;i>=0;i--){let p=energy[i];p.phase+=dt;p.y+=55*dt;p.x+=Math.sin(p.phase)*12*dt;if(p.y>H+20){energy.splice(i,1);spawnEnergy()}if(Math.hypot(ship.x-p.x,ship.y-p.y)<ship.r+p.r+8){score+=35;burst(p.x,p.y,8,'#76eaff');energy.splice(i,1);spawnEnergy()}}
+  if(enemies.length<7&&Math.random()<dt*.25)spawnEnemy();particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.98;p.vy*=.98;p.life-=dt});particles=particles.filter(p=>p.life>0);shake*=.88;
+  if(score>=1500){end(true)} if(health<=0){end(false)}document.getElementById('healthText').textContent=Math.max(0,Math.ceil(health))+'%';document.getElementById('healthFill').style.transform='scaleX('+Math.max(0,health/100)+')';document.getElementById('scoreText').textContent=String(Math.floor(score)).padStart(4,'0');document.getElementById('objective').textContent=score>=1500?'RIFT CONTAINED':'ESCAPE THE RIFT · '+Math.floor(score)+' / 1500';
+}
+function end(win){if(!playing)return;playing=false;const g=document.getElementById('gameover');g.style.display='grid';document.getElementById('endTitle').textContent=win?'RIFT SEALED':'SIGNAL LOST';document.getElementById('endSub').textContent=win?'JUMP WINDOW STABLE':'VESSEL TERMINATED';document.getElementById('endText').textContent='Recovered energy: '+Math.floor(score);}
+function draw(){ctx.save();ctx.clearRect(0,0,W,H);ctx.fillStyle='#05070a';ctx.fillRect(0,0,W,H);if(shake>0)ctx.translate((Math.random-.5)*shake,(Math.random-.5)*shake);
+  ctx.fillStyle='rgba(170,220,230,.12)';stars.forEach(s=>{s.y+=s.z*.08;if(s.y>H)s.y=0;ctx.globalAlpha=.2+s.z*.45;ctx.fillRect(s.x,s.y,s.z,s.z)});ctx.globalAlpha=1;
+  ctx.strokeStyle='rgba(118,234,255,.025)';ctx.lineWidth=1;for(let y=(time*18)%80;y<H;y+=80){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}for(let x=(time*5)%80;x<W;x+=80){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}
+  energy.forEach(p=>{ctx.save();ctx.translate(p.x,p.y);ctx.strokeStyle='rgba(118,234,255,.7)';ctx.rotate(p.phase);ctx.strokeRect(-p.r,-p.r,p.r*2,p.r*2);ctx.fillStyle='rgba(118,234,255,.12)';ctx.fillRect(-p.r,-p.r,p.r*2,p.r*2);ctx.restore()});
+  bullets.forEach(b=>{ctx.strokeStyle='#b9f5ff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(b.x,b.y);ctx.lineTo(b.x-b.vx*.025,b.y-b.vy*.025);ctx.stroke()});
+  enemies.forEach(e=>{ctx.save();ctx.translate(e.x,e.y);ctx.rotate(e.phase*.25);ctx.strokeStyle='#ffb86b';ctx.fillStyle='rgba(255,184,107,.08)';ctx.lineWidth=1.5;ctx.beginPath();for(let i=0;i<6;i++){let a=i*Math.PI/3,r=e.r*(i%2?.82:1);let x=Math.cos(a)*r,y=Math.sin(a)*r;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()});
+  ctx.save();ctx.translate(ship.x,ship.y);ctx.rotate(ship.angle+Math.PI/2);ctx.strokeStyle='#dffcff';ctx.fillStyle='rgba(118,234,255,.12)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,-18);ctx.lineTo(12,13);ctx.lineTo(4,9);ctx.lineTo(0,14);ctx.lineTo(-4,9);ctx.lineTo(-12,13);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+  particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,p.size,p.size)});ctx.globalAlpha=1;
+  if(mouse.x||mouse.y){document.getElementById('reticle').style.left=mouse.x+'px';document.getElementById('reticle').style.top=mouse.y+'px'}ctx.restore();
+}
+function loop(now){const dt=Math.min(.033,(now-last)/1000||0);last=now;if(playing)update(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
